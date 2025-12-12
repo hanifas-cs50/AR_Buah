@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- A-Frame + AR.js -->
+  <script src="js/aframe.min.js"></script>
+  <script src="js/aframe-ar.js"></script>
+
+  <title>Japanese Fruits - AR</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body style="overflow: hidden">
+  <!-- -------------------------
+    AR SCENE
+  -------------------------- -->
+  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled:false;">
+    <a-assets>
+      <a-asset-item id="apple" src="models/apple.gltf"></a-asset-item>
+      <a-asset-item id="banana" src="models/banana.gltf"></a-asset-item>
+      <a-asset-item id="grape" src="models/grape.gltf"></a-asset-item>
+      <a-asset-item id="orange" src="models/orange.gltf"></a-asset-item>
+      <a-asset-item id="peach" src="models/peach.gltf"></a-asset-item>
+      <a-asset-item id="pineapple" src="models/pineapple.gltf"></a-asset-item>
+      <a-asset-item id="strawberry" src="models/strawberry.gltf"></a-asset-item>
+      <a-asset-item id="watermelon" src="models/watermelon.gltf"></a-asset-item>
+    </a-assets>
+
+    <a-marker type="pattern" url="data/pattern-Apple.patt" id="marker-apple">
+      <a-entity id="fruit-apple" gltf-model="#apple" scale="1.5 1.5 1.5" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-marker type="pattern" url="data/pattern-Banana.patt" id="marker-banana">
+      <a-entity id="fruit-banana" gltf-model="#banana" scale="0.8 0.8 0.8" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-marker type="pattern" url="data/pattern-Grape.patt" id="marker-grape">
+      <a-entity id="fruit-grape" gltf-model="#grape" scale="0.8 0.8 0.8" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-marker type="pattern" url="data/pattern-Orange.patt" id="marker-orange">
+      <a-entity id="fruit-orange" gltf-model="#orange" scale="0.8 0.8 0.8" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-marker type="pattern" url="data/pattern-Peach.patt" id="marker-peach">
+      <a-entity id="fruit-peach" gltf-model="#peach" scale="0.8 0.8 0.8" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-marker type="pattern" url="data/pattern-Pineapple.patt" id="marker-pineapple">
+      <a-entity id="fruit-pineapple" gltf-model="#pineapple" scale="0.8 0.8 0.8" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-marker type="pattern" url="data/pattern-Strawberry.patt" id="marker-strawberry">
+      <a-entity gltf-model="#strawberry" scale="0.8 0.8 0.8" position="0 0 0"
+        animation="property: rotation; to:0 360 0; loop:true; dur:4000; easing:linear"></a-entity>
+    </a-marker>
+
+    <a-entity camera></a-entity>
+  </a-scene>
+
+  <!-- -------------------------
+    FLASHCARD UI
+  -------------------------- -->
+  <div id="flashcardUI">
+    <div id="detectedList"></div>
+    <div id="infoText"></div>
+  </div>
+
+  <!-- -------------------------
+    JAVASCRIPT LOGIC
+  -------------------------- -->
+  <script>
+    /* --------------------------------------------
+      FRUIT DICTIONARY (All text data stored here)
+    --------------------------------------------- */
+    const fruitData = {
+      apple: { jp: "りんご", romaji: "ringo", english: "Apel" },
+      banana: { jp: "バナナ", romaji: "banana", english: "Pisang" },
+      grape: { jp: "ぶどう", romaji: "budou", english: "Anggur" },
+      orange: { jp: "みかん", romaji: "mikan", english: "Jeruk" },
+      peach: { jp: "もも", romaji: "momo", english: "Persik" },
+      pineapple: { jp: "パイナップル", romaji: "painappuru", english: "Nanas" },
+      strawberry: { jp: "いちご", romaji: "ichigo", english: "Stroberi" },
+      watermelon: { jp: "すいか", romaji: "suika", english: "Semangka" },
+    };
+
+    /* --------------------------------------------
+      TRACK DETECTED MARKERS
+    --------------------------------------------- */
+    const detectedFruits = new Set();
+    let selectedFruit = null;
+
+    function updateUI() {
+      const listContainer = document.getElementById("detectedList");
+      const flashcardUI = document.getElementById("flashcardUI");
+
+      // Hide UI if nothing scanned
+      if (detectedFruits.size === 0) {
+        flashcardUI.style.display = "none";
+        selectedFruit = null;
+        showAllFruits(); // Show all fruits when nothing is detected
+        return;
+      }
+
+      flashcardUI.style.display = "block";
+      listContainer.innerHTML = "";
+
+      // Create clickable buttons for each detected fruit
+      detectedFruits.forEach((fruit) => {
+        const btn = document.createElement("div");
+        btn.className = "fruitOption";
+        btn.innerText = fruitData[fruit].english;
+        btn.onclick = () => showFlashcard(fruit);
+        listContainer.appendChild(btn);
+      });
+    }
+
+    function showAllFruits() {
+      // Show all fruit entities
+      Object.keys(fruitData).forEach((fruit) => {
+        const fruitEntity = document.getElementById(`fruit-${fruit}`);
+        if (fruitEntity) {
+          fruitEntity.setAttribute("visible", true);
+        }
+      });
+    }
+
+    function hideOtherFruits(selectedFruitName) {
+      // Hide all fruits except the selected one
+      Object.keys(fruitData).forEach((fruit) => {
+        const fruitEntity = document.getElementById(`fruit-${fruit}`);
+        if (fruitEntity) {
+          if (fruit === selectedFruitName) {
+            fruitEntity.setAttribute("visible", true);
+          } else {
+            fruitEntity.setAttribute("visible", false);
+          }
+        }
+      });
+    }
+
+    function showFlashcard(fruit) {
+      const info = fruitData[fruit];
+      document.getElementById("infoText").innerHTML = `
+          <strong>${info.jp}</strong><br>
+          ${info.romaji}<br>
+          ${info.english}
+        `;
+      
+      // Hide other fruits when one is selected
+      selectedFruit = fruit;
+      hideOtherFruits(fruit);
+    }
+
+    // Register marker events
+    Object.keys(fruitData).forEach((fruit) => {
+      const marker = document.getElementById(`marker-${fruit}`);
+
+      // Skip if marker doesn't exist (e.g., commented out)
+      if (!marker) {
+        console.warn(`Marker for ${fruit} not found, skipping event registration`);
+        return;
+      }
+
+      marker.addEventListener("markerFound", () => {
+        detectedFruits.add(fruit);
+        updateUI();
+      });
+
+      marker.addEventListener("markerLost", () => {
+        detectedFruits.delete(fruit);
+        // If the lost marker was the selected one, reset selection
+        if (selectedFruit === fruit) {
+          selectedFruit = null;
+          showAllFruits();
+        }
+        updateUI();
+      });
+    });
+  </script>
+</body>
+
+</html>
